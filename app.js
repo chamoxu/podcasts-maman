@@ -1,9 +1,12 @@
 // Mes podcasts de révision : documents -> audio (voix Google Chirp 3 HD), lus à la suite.
 // Tout est stocké localement dans le navigateur (IndexedDB). Aucun serveur.
 
-const CHUNK_MAX = 1500;          // caractères par morceau audio (~1,5 min)
+const CHUNK_MAX = 700;           // caractères par morceau audio (~45 s) : démarrage rapide
 const SENTENCE_MAX = 300;        // phrase trop longue -> découpée
-const PREFETCH = 4;              // morceaux préparés à l'avance pendant l'écoute
+const PREFETCH = 4;              // morceaux préparés à l'avance (voix Google)
+const PREFETCH_FREE = 10;        // voix gratuite : on prend plus d'avance (calcul sur l'appareil)
+const KEEP_BEHIND = 3;           // voix gratuite : sons déjà écoutés gardés (le reste est effacé pour la place)
+const FREE_VOICE = 'piper-siwis';
 const CHARS_PER_SEC = 15;        // estimation de durée à 1×
 const DEFAULT_VOICE = 'fr-FR-Chirp3-HD-Aoede';
 const FREE_CHARS = 1_000_000;    // gratuit par mois chez Google (Chirp 3 HD)
@@ -53,7 +56,9 @@ const akey = (docId, i, voice) => `${docId}:${String(i).padStart(6, '0')}:${voic
 const settings = {
   get key() { return localStorage.getItem('gkey') || ''; },
   set key(v) { localStorage.setItem('gkey', v.trim()); },
-  get voice() { return localStorage.getItem('voice') || DEFAULT_VOICE; },
+  get engine() { return localStorage.getItem('engine') || 'gratuit'; },
+  set engine(v) { localStorage.setItem('engine', v); },
+  get voice() { return this.engine === 'google' ? (localStorage.getItem('voice') || DEFAULT_VOICE) : FREE_VOICE; },
   set voice(v) { localStorage.setItem('voice', v); },
   get rate() { return parseFloat(localStorage.getItem('rate') || '1'); },
   set rate(v) { localStorage.setItem('rate', String(v)); },
@@ -78,6 +83,7 @@ function usageThisMonth() {
   const m = location.hash.match(/(?:cle|key)=([^&]+)/);
   if (m) {
     settings.key = decodeURIComponent(m[1]);
+    localStorage.setItem('engine', 'google');
     history.replaceState(null, '', location.pathname + location.search);
   }
 })();
@@ -203,8 +209,46 @@ function chunkText(text) {
 
 // ---------- Voix (Google Cloud Text-to-Speech) ----------
 class TTSError extends Error {}
+
+// --- voix gratuite (Piper, dans un Web Worker) ---
+let worker, wid = 0;
+const pending = new Map();
+let onVoiceProgress = null;
+function getWorker() {
+  if (!worker) {
+    worker = new Worker(new URL('./tts-worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = (e) => {
+      const m = e.data;
+      if (m.type === 'progress') { if (onVoiceProgress) onVoiceProgress(m); return; }
+      if (m.type === 'ready') { if (onVoiceProgress) onVoiceProgress({ ready: true }); return; }
+      const p = pending.get(m.id);
+      if (!p) return;
+      pending.delete(m.id);
+      if (m.error) p.reject(new TTSError('Problème avec la voix : ' + m.error));
+      else p.resolve(m.wav ? new Blob([m.wav], { type: 'audio/wav' }) : null);
+    };
+    worker.onerror = (e) => {
+      console.error(e);
+      for (const p of pending.values()) p.reject(new TTSError('La voix gratuite ne fonctionne pas sur ce navigateur. Essaie Chrome ou Safari à jour.'));
+      pending.clear(); worker = null;
+    };
+  }
+  return worker;
+}
+function freeSynth(text, warmup = false) {
+  return new Promise((resolve, reject) => {
+    const id = ++wid;
+    pending.set(id, { resolve, reject });
+    getWorker().postMessage({ id, text, warmup });
+  });
+}
+
 async function synthesize(text, voice = settings.voice) {
-  if (!settings.key) throw new TTSError('Il manque la clé de la voix (voir ⚙️ Réglages).');
+  if (voice === FREE_VOICE) return freeSynth(text);
+  return googleSynth(text, voice);
+}
+async function googleSynth(text, voice) {
+  if (!settings.key) throw new TTSError('Il manque la clé Google (voir ⚙️ Réglages), ou choisis la voix gratuite.');
   const body = {
     input: { text },
     voice: { languageCode: voice.slice(0, 5), name: voice },
@@ -381,12 +425,27 @@ async function prefetch() {
   prefetching = true;
   try {
     let pos = { ...cur };
-    for (let n = 0; n < PREFETCH; n++) {
+    const ahead = settings.voice === FREE_VOICE ? PREFETCH_FREE : PREFETCH;
+    for (let n = 0; n < ahead; n++) {
       pos = nextPos(pos);
       if (!pos) break;
       try { await getChunkAudio(docById(pos.docId), pos.chunk); } catch { break; }
     }
   } finally { prefetching = false; }
+  pruneAudio();
+}
+
+// Voix gratuite : on efface les sons trop loin derrière (ils se recalculent gratuitement)
+async function pruneAudio() {
+  if (settings.voice !== FREE_VOICE || !cur) return;
+  const keep = new Set();
+  let p = { ...cur };
+  for (let n = 0; n <= PREFETCH_FREE + 1 && p; n++) { keep.add(akey(p.docId, p.chunk, FREE_VOICE)); p = nextPos(p); }
+  const doc = docById(cur.docId);
+  for (let i = Math.max(0, cur.chunk - KEEP_BEHIND); i < cur.chunk; i++) keep.add(akey(doc.id, i, FREE_VOICE));
+  const keys = await tx('audio', 'readonly', (s) => s.getAllKeys());
+  const del = (keys || []).filter((k) => !keep.has(k));
+  if (del.length) await tx('audio', 'readwrite', (s) => { del.forEach((k) => s.delete(k)); });
 }
 
 function nextPos(p) {
@@ -622,6 +681,13 @@ $('btnPaste').onclick = async () => {
   } catch (e) { importStatus(e.message, true); }
 };
 
+// progression du téléchargement de la voix gratuite (une seule fois)
+onVoiceProgress = (m) => {
+  if (m.ready) { if (/Téléchargement|Installation/.test($('status').textContent)) setStatus('Préparation de la voix…'); return; }
+  if (m.preparing) setStatus('Installation de la voix…');
+  else setStatus(`Téléchargement de la voix (une seule fois, ${Math.round(m.total / 1e6)} Mo) : ${Math.round(100 * m.loaded / m.total)} %`);
+};
+
 // ---------- Réglages ----------
 const FALLBACK_VOICES = [
   ['fr-FR-Chirp3-HD-Aoede', 'Aoede (femme)'], ['fr-FR-Chirp3-HD-Kore', 'Kore (femme)'],
@@ -651,10 +717,17 @@ async function loadVoices() {
   }
   sel.value = settings.voice;
 }
+function showEngine() {
+  const g = document.querySelector('input[name=engine]:checked').value === 'google';
+  $('googleBox').hidden = !g;
+}
+document.querySelectorAll('input[name=engine]').forEach((r) => r.addEventListener('change', showEngine));
 $('btnSettings').onclick = async () => {
   $('keyInput').value = settings.key;
+  document.querySelector(`input[name=engine][value=${settings.engine}]`).checked = true;
+  showEngine();
   const u = usageThisMonth();
-  $('usage').textContent = `Ce mois-ci : ${u.toLocaleString('fr-FR')} caractères transformés en voix (gratuit jusqu'à ${FREE_CHARS.toLocaleString('fr-FR')}).`;
+  $('usage').textContent = `Voix Google ce mois-ci : ${u.toLocaleString('fr-FR')} caractères (gratuit jusqu'à ${FREE_CHARS.toLocaleString('fr-FR')}).`;
   $('settings').showModal();
   await loadVoices();
 };
@@ -662,19 +735,23 @@ let testAudio;
 $('btnTestVoice').onclick = async () => {
   const k = $('keyInput').value.trim();
   if (k) settings.key = k;
+  const g = document.querySelector('input[name=engine]:checked').value === 'google';
   try {
-    const b = await synthesize('Bonjour ! Voici la voix qui va te lire tes documents de révision. Bon courage pour le concours !', $('voiceSelect').value);
+    $('btnTestVoice').disabled = true;
+    const b = await synthesize('Bonjour ! Voici la voix qui va te lire tes documents de révision. Bon courage pour le concours !', g ? $('voiceSelect').value : FREE_VOICE);
     if (testAudio) testAudio.pause();
     testAudio = new Audio(URL.createObjectURL(b));
     testAudio.play();
-  } catch (e) { alert(e.message); }
+  } catch (e) { alert(e.message); } finally { $('btnTestVoice').disabled = false; }
 };
 $('btnSaveSettings').onclick = () => {
   settings.key = $('keyInput').value;
-  const changedVoice = $('voiceSelect').value !== settings.voice;
-  settings.voice = $('voiceSelect').value;
+  const before = settings.voice;
+  settings.engine = document.querySelector('input[name=engine]:checked').value;
+  if (settings.engine === 'google') localStorage.setItem('voice', $('voiceSelect').value);
+  const changedVoice = settings.voice !== before;
   $('settings').close();
-  $('setup').hidden = !!settings.key;
+  $('setup').hidden = settings.engine !== 'google' || !!settings.key;
   if (changedVoice && cur) loadChunk(cur.docId, cur.chunk, 0, playing);
 };
 
@@ -682,7 +759,7 @@ $('btnSaveSettings').onclick = () => {
 (async function init() {
   if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch {} }
   docs = await getAllDocs(); sortDocs();
-  $('setup').hidden = !!settings.key;
+  $('setup').hidden = settings.engine !== 'google' || !!settings.key;
   renderSpeed(); renderList();
   const p = getPos();
   if (p && docById(p.docId) && p.chunk < docById(p.docId).chunks.length) {

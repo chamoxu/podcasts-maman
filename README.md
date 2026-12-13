@@ -1,37 +1,28 @@
 # 🎧 Mes podcasts de révision
 
 Une appli web toute simple : on dépose des documents (PDF, Word .docx, texte) et ils sont lus
-**à la suite**, comme un long podcast, avec une voix française naturelle (Google « Chirp 3 HD »).
-
-- Tout est enregistré **sur l'appareil** (téléphone ou ordinateur) : documents, sons déjà préparés, et l'endroit où on s'est arrêté.
-- La voix est préparée au fur et à mesure de l'écoute (quelques minutes d'avance), donc on peut commencer à écouter tout de suite, même avec 1000 pages.
-- Vitesse réglable (0,9× à 1,5×), retour/avance de 30 s, commandes sur l'écran verrouillé.
-- Aucune clé ni mot de passe n'est stocké dans ce dépôt.
+**à la suite**, comme un long podcast, avec une voix française.
 
 Lien de l'appli : https://chamoxu.github.io/podcasts-maman/
 
-## Réglage à faire une seule fois : la clé Google (≈ 10 minutes)
+- **100 % gratuit, rien à régler** : la voix par défaut est une voix neuronale libre
+  ([Piper](https://github.com/rhasspy/piper), voix « siwis ») calculée directement sur le téléphone.
+  Au premier lancement, elle se télécharge une seule fois (environ 90 Mo, mieux en Wi-Fi).
+- Tout est enregistré **sur l'appareil** : documents, et l'endroit où on s'est arrêté.
+- La voix est préparée au fur et à mesure de l'écoute (plusieurs minutes d'avance), donc on peut
+  commencer à écouter tout de suite, même avec 1000 pages.
+- Vitesse réglable (0,9× à 1,5×), retour/avance de 30 s, commandes sur l'écran verrouillé.
 
-La voix vient de Google Cloud Text-to-Speech. **Gratuit jusqu'à 1 million de caractères par mois**
-(≈ 400 pages par mois). Au-delà : 30 $ par million de caractères. 1000 pages en 5 mois ≈ 500 000
-caractères par mois, donc normalement **0 €**.
+## Option : voix Google (encore plus naturelle)
 
-1. Va sur https://console.cloud.google.com et connecte-toi avec un compte Google.
-2. Crée un projet (ex. « podcasts-maman »).
-3. Active la facturation (une carte est demandée, mais on reste dans la partie gratuite).
-   Conseil : *Facturation → Budgets et alertes* → crée un budget de 1 € pour être prévenu par mail.
-4. Active l'API : https://console.cloud.google.com/apis/library/texttospeech.googleapis.com → **Activer**.
-5. *API et services → Identifiants → Créer des identifiants → Clé API*.
-6. Clique sur la clé pour la **restreindre** (important, car elle sera utilisée dans le navigateur) :
-   - *Restrictions relatives aux applications* → **Sites web** → ajoute `https://chamoxu.github.io/*`
-   - *Restrictions relatives aux API* → **Restreindre la clé** → coche **Cloud Text-to-Speech API**
-   - Enregistre.
-7. Envoie à maman ce lien (en remplaçant `TA_CLE` par la clé, qui commence par `AIza`) :
+Dans ⚙️ Réglages on peut choisir « Voix Google » (Chirp 3 HD). Gratuit jusqu'à 1 million de caractères
+par mois (≈ 400 pages), mais il faut créer une clé sur Google Cloud avec une carte bancaire :
 
-   `https://chamoxu.github.io/podcasts-maman/#cle=TA_CLE`
-
-   En l'ouvrant une fois, la clé est enregistrée dans son téléphone et disparaît de l'adresse.
-   (On peut aussi la coller dans ⚙️ Réglages.)
+1. https://console.cloud.google.com → créer un projet → activer la facturation (et un budget de 1 € pour être prévenu).
+2. Activer https://console.cloud.google.com/apis/library/texttospeech.googleapis.com
+3. *API et services → Identifiants → Créer des identifiants → Clé API*, puis la restreindre :
+   sites web `https://chamoxu.github.io/*` et API « Cloud Text-to-Speech API » uniquement.
+4. Ouvrir `https://chamoxu.github.io/podcasts-maman/#cle=TA_CLE` sur le téléphone (la clé est enregistrée et la voix Google choisie).
 
 ## Conseils pour maman
 
@@ -46,4 +37,7 @@ caractères par mois, donc normalement **0 €**.
 
 Site statique (GitHub Pages), sans serveur ni compilation. Extraction du texte dans le navigateur
 avec [pdf.js](https://mozilla.github.io/pdf.js/) et [mammoth](https://github.com/mwilliamson/mammoth.js)
-(copiés dans `vendor/`), stockage IndexedDB, synthèse vocale via l'API REST Google Cloud TTS.
+(copiés dans `vendor/`), stockage IndexedDB. Voix gratuite : Piper exécuté avec
+[onnxruntime-web](https://onnxruntime.ai/) et [piper-wasm](https://www.npmjs.com/package/@diffusionstudio/piper-wasm)
+dans un Web Worker (`tts-worker.js`). Le modèle `voix/fr_FR-siwis-medium.onnx` vient du projet Piper,
+entraîné sur le corpus SIWIS (Université d'Édimbourg, licence CC-BY 4.0). Option : API REST Google Cloud TTS.

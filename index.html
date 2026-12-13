@@ -21,8 +21,8 @@
   <main>
     <!-- Setup message when no key -->
     <section id="setup" class="card warn" hidden>
-      <p><strong>Il manque la clé de la voix.</strong></p>
-      <p>Demande à Gaël de t'envoyer le lien spécial, ou ouvre les réglages ⚙️ pour la coller.</p>
+      <p><strong>Il manque la clé Google.</strong></p>
+      <p>Colle-la dans les réglages ⚙️, ou choisis la voix gratuite.</p>
     </section>
 
     <!-- Player -->
@@ -83,13 +83,20 @@
   <dialog id="settings">
     <form method="dialog">
       <h2>Réglages</h2>
-      <label>Voix
-        <select id="voiceSelect"></select>
-      </label>
+      <fieldset class="engines">
+        <legend>Voix</legend>
+        <label class="radio"><input type="radio" name="engine" value="gratuit"> <span><strong>Voix gratuite</strong><br><small>Calculée sur ce téléphone. Rien à régler.</small></span></label>
+        <label class="radio"><input type="radio" name="engine" value="google"> <span><strong>Voix Google</strong> (encore plus naturelle)<br><small>Demande une clé Google.</small></span></label>
+      </fieldset>
+      <div id="googleBox">
+        <label>Voix Google
+          <select id="voiceSelect"></select>
+        </label>
+        <label>Clé Google
+          <input id="keyInput" type="password" autocomplete="off" placeholder="AIza…">
+        </label>
+      </div>
       <button type="button" id="btnTestVoice">Écouter un essai</button>
-      <label>Clé Google (réglée une seule fois par Gaël)
-        <input id="keyInput" type="password" autocomplete="off" placeholder="AIza…">
-      </label>
       <p class="hint" id="usage"></p>
       <p class="hint">Tout est enregistré sur ce téléphone/ordinateur. Pour le garder, utilise toujours le même appareil et le même navigateur.</p>
       <div class="row">

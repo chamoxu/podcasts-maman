@@ -78,3 +78,9 @@ dialog { border: none; border-radius: 16px; width: min(92vw, 480px); padding: 18
 dialog::backdrop { background: rgba(0,0,0,.4); }
 dialog label { display: block; margin-top: 8px; font-weight: 600; }
 .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+
+.engines { border: 1px solid #e3e8e6; border-radius: 12px; padding: 8px 12px; margin: 0 0 10px; }
+.engines legend { font-weight: 700; padding: 0 4px; }
+label.radio { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin: 8px 0; }
+label.radio input { margin-top: 5px; width: 20px; height: 20px; accent-color: var(--green); }
+small { color: var(--muted); }
