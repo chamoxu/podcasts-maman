@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mes podcasts de révision</title>
+  <meta name="theme-color" content="#2f5d50">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Podcasts">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>🎧 Mes podcasts de révision</h1>
+    <button id="btnSettings" class="icon" aria-label="Réglages">⚙️</button>
+  </header>
+
+  <main>
+    <!-- Setup message when no key -->
+    <section id="setup" class="card warn" hidden>
+      <p><strong>Il manque la clé de la voix.</strong></p>
+      <p>Demande à Gaël de t'envoyer le lien spécial, ou ouvre les réglages ⚙️ pour la coller.</p>
+    </section>
+
+    <!-- Player -->
+    <section id="player" class="card player">
+      <div id="nowTitle" class="now-title">Rien en cours</div>
+      <div id="nowSub" class="now-sub">Ajoute un document pour commencer</div>
+      <div class="progress-row">
+        <span id="tCur">0:00</span>
+        <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Avancement du document">
+        <span id="tTot">0:00</span>
+      </div>
+      <div class="controls">
+        <button id="btnPrev" class="ctl" aria-label="Revenir de 30 secondes">↺ 30s</button>
+        <button id="btnPlay" class="ctl play" aria-label="Lecture">▶</button>
+        <button id="btnNext" class="ctl" aria-label="Avancer de 30 secondes">30s ↻</button>
+      </div>
+      <div class="speed-row">
+        Vitesse :
+        <button class="speed" data-rate="0.9">0,9×</button>
+        <button class="speed" data-rate="1">1×</button>
+        <button class="speed" data-rate="1.15">1,15×</button>
+        <button class="speed" data-rate="1.3">1,3×</button>
+        <button class="speed" data-rate="1.5">1,5×</button>
+      </div>
+      <div id="status" class="status"></div>
+      <details id="textBox">
+        <summary>Voir le texte lu en ce moment</summary>
+        <p id="nowText"></p>
+      </details>
+    </section>
+
+    <!-- Add -->
+    <section class="card">
+      <label class="add-btn">
+        ➕ Ajouter des documents
+        <input id="fileInput" type="file" multiple accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+      </label>
+      <p class="hint">PDF, Word (.docx) ou texte. Tu peux en choisir plusieurs d'un coup.</p>
+      <details>
+        <summary>…ou coller un texte</summary>
+        <input id="pasteTitle" type="text" placeholder="Titre (ex : Chapitre 3 - Le budget)">
+        <textarea id="pasteText" rows="6" placeholder="Colle ton texte ici"></textarea>
+        <button id="btnPaste" class="primary">Ajouter ce texte</button>
+      </details>
+      <div id="importStatus" class="status"></div>
+    </section>
+
+    <!-- List -->
+    <section class="card">
+      <h2>Ma liste (lue dans l'ordre, à la suite)</h2>
+      <ol id="list" class="list"></ol>
+      <p id="emptyList" class="hint">Aucun document pour l'instant.</p>
+      <p id="totals" class="hint"></p>
+    </section>
+  </main>
+
+  <!-- Settings -->
+  <dialog id="settings">
+    <form method="dialog">
+      <h2>Réglages</h2>
+      <label>Voix
+        <select id="voiceSelect"></select>
+      </label>
+      <button type="button" id="btnTestVoice">Écouter un essai</button>
+      <label>Clé Google (réglée une seule fois par Gaël)
+        <input id="keyInput" type="password" autocomplete="off" placeholder="AIza…">
+      </label>
+      <p class="hint" id="usage"></p>
+      <p class="hint">Tout est enregistré sur ce téléphone/ordinateur. Pour le garder, utilise toujours le même appareil et le même navigateur.</p>
+      <div class="row">
+        <button type="button" id="btnSaveSettings" class="primary">Enregistrer</button>
+        <button value="close">Fermer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <audio id="audio" preload="auto"></audio>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
