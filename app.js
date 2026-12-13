@@ -216,7 +216,7 @@ const pending = new Map();
 let onVoiceProgress = null;
 function getWorker() {
   if (!worker) {
-    worker = new Worker(new URL('./tts-worker.js', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./tts-worker.js?v=3', import.meta.url), { type: 'module' });
     worker.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'progress') { if (onVoiceProgress) onVoiceProgress(m); return; }
